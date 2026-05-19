@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>声纳回波信号分类系统</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1>🔊 声纳回波信号分类系统</h1>
+            <p class="subtitle">基于 1D-CNN 的潜艇/鲸鱼/背景噪声识别</p>
+        </header>
+
+        <div class="tabs">
+            <button class="tab-btn active" data-tab="upload">📤 上传/录音识别</button>
+            <button class="tab-btn" data-tab="stream">📡 实时流识别</button>
+        </div>
+
+        <div class="tab-content" id="uploadTab">
+            <div class="main-content">
+                <div class="input-section">
+                    <div class="card">
+                        <h2>📤 上传音频文件</h2>
+                        <p class="hint">支持 .wav, .mp3, .flac, .ogg 格式</p>
+                        <div class="upload-area" id="uploadArea">
+                            <input type="file" id="fileInput" accept=".wav,.mp3,.flac,.ogg" hidden>
+                            <div class="upload-content">
+                                <div class="upload-icon">📁</div>
+                                <p>点击或拖拽文件到此处上传</p>
+                            </div>
+                        </div>
+                        <div class="file-info" id="fileInfo" style="display: none;">
+                            <span id="fileName"></span>
+                            <button class="btn-clear" id="clearFile">清除</button>
+                        </div>
+                        <button class="btn btn-primary" id="predictBtn" disabled>开始识别</button>
+                    </div>
+
+                    <div class="card">
+                        <h2>🎙️ 现场录音</h2>
+                        <p class="hint">使用麦克风录制音频进行识别</p>
+                        <div class="recording-controls">
+                            <button class="btn btn-record" id="recordBtn">
+                                <span class="record-icon">●</span> 开始录音
+                            </button>
+                            <button class="btn btn-stop" id="stopBtn" disabled>停止录音</button>
+                            <button class="btn btn-clear" id="clearRecordBtn" disabled>清除</button>
+                        </div>
+                        <div class="recording-status" id="recordingStatus">
+                            <span class="status-indicator" id="statusIndicator"></span>
+                            <span id="statusText">准备就绪</span>
+                            <span id="recordingTime" style="display: none;">00:00</span>
+                        </div>
+                        <audio id="audioPreview" controls style="display: none; width: 100%; margin-top: 15px;"></audio>
+                        <button class="btn btn-primary" id="predictRecordBtn" disabled>识别录音</button>
+                    </div>
+                </div>
+
+                <div class="result-section">
+                    <div class="card">
+                        <h2>📊 分析结果</h2>
+                        <div id="loading" class="loading" style="display: none;">
+                            <div class="spinner"></div>
+                            <p>正在分析音频...</p>
+                        </div>
+                        <div id="resultPlaceholder" class="placeholder">
+                            <p>上传音频文件或录制声音后，点击"开始识别"查看分析结果</p>
+                        </div>
+                        <div id="resultContent" style="display: none;">
+                            <div class="prediction-result">
+                                <div class="predicted-class">
+                                    <span class="label">识别结果:</span>
+                                    <span class="value" id="predictedLabel"></span>
+                                </div>
+                                <div class="confidence">
+                                    <span class="label">置信度:</span>
+                                    <span class="value" id="confidenceValue"></span>
+                                </div>
+                            </div>
+
+                            <div class="probability-bars">
+                                <h3>各类别概率</h3>
+                                <div class="prob-item">
+                                    <span class="prob-label">潜艇</span>
+                                    <div class="prob-bar-container">
+                                        <div class="prob-bar" id="submarineBar"></div>
+                                    </div>
+                                    <span class="prob-value" id="submarineProb">0%</span>
+                                </div>
+                                <div class="prob-item">
+                                    <span class="prob-label">鲸鱼</span>
+                                    <div class="prob-bar-container">
+                                        <div class="prob-bar" id="whaleBar"></div>
+                                    </div>
+                                    <span class="prob-value" id="whaleProb">0%</span>
+                                </div>
+                                <div class="prob-item">
+                                    <span class="prob-label">背景噪声</span>
+                                    <div class="prob-bar-container">
+                                        <div class="prob-bar" id="backgroundBar"></div>
+                                    </div>
+                                    <span class="prob-value" id="backgroundProb">0%</span>
+                                </div>
+                            </div>
+
+                            <div class="visualization">
+                                <h3>频谱图</h3>
+                                <img id="spectrogramImg" src="" alt="Spectrogram">
+
+                                <h3>波形图</h3>
+                                <img id="waveformImg" src="" alt="Waveform">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="tab-content" id="streamTab" style="display: none;">
+            <div class="main-content">
+                <div class="input-section">
+                    <div class="card">
+                        <h2>📡 实时流识别</h2>
+                        <p class="hint">通过麦克风实时采集音频，滑动窗口实时推理</p>
+                        
+                        <div class="connection-status" id="connectionStatus">
+                            <span class="status-dot" id="connDot"></span>
+                            <span id="connText">未连接</span>
+                        </div>
+
+                        <div class="stream-controls">
+                            <button class="btn btn-record" id="startStreamBtn">
+                                <span class="record-icon">●</span> 开始实时识别
+                            </button>
+                            <button class="btn btn-stop" id="stopStreamBtn" disabled>停止识别</button>
+                        </div>
+
+                        <div class="stream-info">
+                            <div class="info-item">
+                                <span class="info-label">采样率:</span>
+                                <span class="info-value" id="sampleRateInfo">-</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">窗口大小:</span>
+                                <span class="info-value" id="windowSizeInfo">-</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">缓冲区:</span>
+                                <span class="info-value" id="bufferInfo">0 / 0</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">推理次数:</span>
+                                <span class="info-value" id="inferenceCount">0</span>
+                            </div>
+                        </div>
+
+                        <div class="current-prediction" id="currentPrediction" style="display: none;">
+                            <div class="current-label">当前识别结果</div>
+                            <div class="current-class" id="currentClass">-</div>
+                            <div class="current-confidence" id="currentConfidence">-</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="result-section">
+                    <div class="card">
+                        <h2>📈 实时概率曲线</h2>
+                        <div class="chart-container">
+                            <canvas id="probabilityChart"></canvas>
+                        </div>
+                        
+                        <div class="chart-legend">
+                            <div class="legend-item">
+                                <span class="legend-color" style="background: #ff6b6b;"></span>
+                                <span>潜艇</span>
+                            </div>
+                            <div class="legend-item">
+                                <span class="legend-color" style="background: #4ecdc4;"></span>
+                                <span>鲸鱼</span>
+                            </div>
+                            <div class="legend-item">
+                                <span class="legend-color" style="background: #45b7d1;"></span>
+                                <span>背景噪声</span>
+                            </div>
+                        </div>
+
+                        <div class="stream-probabilities">
+                            <h3>当前概率分布</h3>
+                            <div class="prob-item">
+                                <span class="prob-label">潜艇</span>
+                                <div class="prob-bar-container">
+                                    <div class="prob-bar" id="streamSubmarineBar" style="background: #ff6b6b;"></div>
+                                </div>
+                                <span class="prob-value" id="streamSubmarineProb">0%</span>
+                            </div>
+                            <div class="prob-item">
+                                <span class="prob-label">鲸鱼</span>
+                                <div class="prob-bar-container">
+                                    <div class="prob-bar" id="streamWhaleBar" style="background: #4ecdc4;"></div>
+                                </div>
+                                <span class="prob-value" id="streamWhaleProb">0%</span>
+                            </div>
+                            <div class="prob-item">
+                                <span class="prob-label">背景噪声</span>
+                                <div class="prob-bar-container">
+                                    <div class="prob-bar" id="streamBackgroundBar" style="background: #45b7d1;"></div>
+                                </div>
+                                <span class="prob-value" id="streamBackgroundProb">0%</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="error-message" id="errorMessage" style="display: none;">
+            <span id="errorText"></span>
+            <button class="btn-close" onclick="document.getElementById('errorMessage').style.display='none'">×</button>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

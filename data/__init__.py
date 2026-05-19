@@ -1,0 +1,39 @@
+from .audio_processing import (
+    load_audio,
+    preprocess_audio,
+    compute_spectrogram,
+    generate_synthetic_data,
+    AudioDataset,
+    calculate_snr,
+    add_noise,
+    generate_pink_noise,
+    time_shift,
+    amplitude_scale,
+    time_stretch,
+    pitch_shift,
+    add_reverb,
+    frequency_mask,
+    random_augment,
+    AddNoiseAugment,
+    RandomAugment
+)
+
+__all__ = [
+    'load_audio',
+    'preprocess_audio',
+    'compute_spectrogram',
+    'generate_synthetic_data',
+    'AudioDataset',
+    'calculate_snr',
+    'add_noise',
+    'generate_pink_noise',
+    'time_shift',
+    'amplitude_scale',
+    'time_stretch',
+    'pitch_shift',
+    'add_reverb',
+    'frequency_mask',
+    'random_augment',
+    'AddNoiseAugment',
+    'RandomAugment'
+]
